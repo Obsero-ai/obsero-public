@@ -92,6 +92,7 @@ you use Terraform at all &mdash; none of that is part of the contract. This page
 content-type:     application/json
 x-obsero-domain:  acme.com          <span class="c"># which site this event belongs to</span>
 x-obsero-key:     &lt;tracking ID&gt;     <span class="c"># proves you own it</span>
+x-obsero-source:  gcp               <span class="c"># which adapter produced it (optional)</span>
 
 {
   "path": "/pricing",
@@ -122,6 +123,29 @@ classification runs on, so send as many as you can get.</td></tr>
 </tbody>
 </table>
 </div>
+
+<h3 id="source"><a class="anchor" href="#source" aria-label="Link to this section">#</a>The source header and the client IP</h3>
+
+<p><code>x-obsero-source</code> says which reference adapter produced the event. The AWS adapter
+sends <code>aws-standard</code> or <code>aws-realtime</code>, matching its log source; the GCP
+adapter sends <a class="src" href="https://github.com/Obsero-ai/obsero-public/tree/main/gcp"><code>gcp</code></a>. It goes on the request beside <code>x-obsero-key</code>, never inside
+the payload.</p>
+
+<p>It tells Obsero that <code>headers["x-forwarded-for"]</code> is the <strong>connection IP</strong>
+the adapter saw &mdash; CloudFront's <code>c-ip</code>, or the load balancer's
+<code>httpRequest.remoteIp</code> &mdash; and not a value the visitor sent. Both adapters drop any
+<code>x-forwarded-for</code> the visitor sent and write the connection IP in its place; with no
+connection IP there is no <code>x-forwarded-for</code> at all. Obsero uses that IP to check that a
+request claiming to be, say, GPTBot really came from the vendor's published ranges.</p>
+
+<div class="aside note" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg><div class="body">
+  <p><b class="label">Only send a source if you overwrite x-forwarded-for</b></p>
+  <p>If you call <code>sendEvent</code> with your own server's request headers, leave
+  <code>source</code> unset: those headers carry whatever <code>x-forwarded-for</code> the visitor
+  sent. Events without a source are still classified; they just cannot be IP-verified.</p>
+</div></div>
+<p>If another proxy or CDN sits in front of CloudFront or the load balancer, the connection IP is
+that proxy's address, not the visitor's.</p>
 
 <h2 id="headers"><a class="anchor" href="#headers" aria-label="Link to this section">#</a>Headers worth carrying</h2>
 
@@ -168,6 +192,7 @@ await sendEvent(
     headers: req.headers,
   }),
   { token: process.env.OBSERO_SITE_TOKEN, domain: "acme.com" },
+  <span class="c">// no source: req.headers is not an adapter-written x-forwarded-for</span>
 );</code></pre>
 </figure>
 
@@ -250,6 +275,7 @@ configure &mdash; only the token.</p>
           <h2>On this page</h2>
           <ul>
           <li><a href="#the-request">The request</a></li>
+          <li class="sub"><a href="#source">The source header and the client IP</a></li>
           <li><a href="#headers">Headers worth carrying</a></li>
           <li><a href="#obsero-mjs">obsero.mjs — the whole contract in one file</a></li>
           <li><a href="#validate">Check it before you ship it</a></li>

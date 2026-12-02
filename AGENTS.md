@@ -30,6 +30,7 @@ POST https://analytics-staging.obsero.ai/v1/events
 content-type:    application/json
 x-obsero-domain: acme.com           # which site the event belongs to
 x-obsero-key:    <site token>       # a.k.a. the tracking ID
+x-obsero-source: gcp                # aws-standard | aws-realtime | gcp (optional)
 
 { "path": "/pricing", "method": "GET", "statusCode": 200, "headers": { ... } }
 ```
@@ -44,6 +45,15 @@ x-obsero-key:    <site token>       # a.k.a. the tracking ID
 `authorization`, `cookie` and `set-cookie` are **never** forwarded. Both
 adapters strip them before anything leaves the customer's account. If you
 rewrite an adapter, keep that.
+
+`x-forwarded-for` in `headers` is the **connection IP** the adapter saw --
+CloudFront's `c-ip` or the load balancer's `httpRequest.remoteIp` -- never a
+value the visitor sent. Both adapters drop the visitor's own `x-forwarded-for`
+and write the connection IP last; no connection IP means no `x-forwarded-for`.
+`x-obsero-source` tells Obsero it can trust that IP, so only send a source from
+code that really does overwrite it this way. Do not "simplify" either adapter
+back to passing the visitor's header through: Obsero would then trust a forged
+IP.
 
 `validateEvent()` in `obsero.mjs` is the machine-checkable form of all of the
 above. Each cloud's `make test` runs the real adapter parser over sample log

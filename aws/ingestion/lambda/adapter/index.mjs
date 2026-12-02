@@ -34,17 +34,31 @@ export function toPayload({ domain: _domain, query: _query, ...payload }) {
   return payload;
 }
 
-async function forward(event) {
+/**
+ * Sent as x-obsero-source. Tells Obsero which adapter mode produced the event,
+ * so it knows x-forwarded-for is CloudFront's c-ip (see connectionIp) and
+ * which headers it can expect: standard logs carry only a handful.
+ */
+export function source() {
+  return LOG_FORMAT === "standard-json" ? "aws-standard" : "aws-realtime";
+}
+
+/** The request headers that go beside the payload. */
+export function beaconHeaders(event) {
   const headers = {
     "content-type": "application/json",
     "x-obsero-domain": event.domain,
+    "x-obsero-source": source(),
   };
   if (SITE_TOKEN) headers["x-obsero-key"] = SITE_TOKEN;
+  return headers;
+}
 
+async function forward(event) {
   try {
     const res = await fetch(INGEST_URL, {
       method: "POST",
-      headers,
+      headers: beaconHeaders(event),
       body: JSON.stringify(toPayload(event)),
       signal: AbortSignal.timeout(10_000),
     });
@@ -92,6 +106,9 @@ const SKIPPED_PATHS = new Set(
 
 const FIELDS = (process.env.CLOUDFRONT_LOG_FIELDS ?? "").split(",");
 
+/** Carries the connection IP. Only ever set from c-ip. */
+const CLIENT_IP_HEADER = "x-forwarded-for";
+
 // "standard-json" = CloudFront standard logging v2 (named JSON fields).
 // "realtime-tsv"  = CloudFront real-time logs (positional, tab separated).
 const LOG_FORMAT = process.env.LOG_FORMAT ?? "realtime-tsv";
@@ -125,7 +142,7 @@ function fromStandardJson(line) {
   addHeader(headers, "host", domain);
   addHeader(headers, "user-agent", pick(row, "cs(User-Agent)", "cs-user-agent"));
   addHeader(headers, "referer", pick(row, "cs(Referer)", "cs-referer"));
-  addHeader(headers, "x-forwarded-for", pick(row, "x-forwarded-for"));
+  addHeader(headers, CLIENT_IP_HEADER, connectionIp(row));
 
   return {
     path,
@@ -171,6 +188,9 @@ function fromRealtimeTsv(line) {
  * Split on the encoded separator *before* decoding, so a header value that
  * itself decodes to a newline cannot forge an extra header. Falls back to the
  * individually logged fields so an event is never dropped for want of headers.
+ *
+ * x-forwarded-for is never taken from cs-headers or the x-forwarded-for log
+ * field -- both are whatever the visitor sent. It is set from c-ip, last.
  */
 export function parseHeaders(row) {
   const headers = {};
@@ -183,7 +203,7 @@ export function parseHeaders(row) {
       if (sep <= 0) continue;
       const name = safeDecode(entry.slice(0, sep)).trim().toLowerCase();
       const value = safeDecode(entry.slice(sep + 1)).trim();
-      if (!name || EXCLUDED_HEADERS.includes(name)) continue;
+      if (!name || EXCLUDED_HEADERS.includes(name) || name === CLIENT_IP_HEADER) continue;
       headers[name] = value;
     }
   }
@@ -193,14 +213,27 @@ export function parseHeaders(row) {
       host: row["x-host-header"] || row["cs-host"],
       "user-agent": row["cs-user-agent"],
       referer: row["cs-referer"],
-      "x-forwarded-for": row["x-forwarded-for"],
     };
     for (const [name, value] of Object.entries(fallback)) {
       if (value) headers[name] = safeDecode(value);
     }
   }
 
+  // After the fallback check above, so the IP alone never counts as headers.
+  const ip = connectionIp(row);
+  if (ip) headers[CLIENT_IP_HEADER] = ip;
+
   return headers;
+}
+
+/**
+ * CloudFront's c-ip: the address that connected to CloudFront. The only value
+ * this adapter ever sends as x-forwarded-for -- Obsero relies on that when
+ * x-obsero-source is aws-standard or aws-realtime. No c-ip, no IP: never fall
+ * back to the visitor's own x-forwarded-for.
+ */
+export function connectionIp(row) {
+  return clean(pick(row, "c-ip"));
 }
 
 /** First non-empty value among several possible field spellings. */

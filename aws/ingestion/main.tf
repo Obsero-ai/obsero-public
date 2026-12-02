@@ -48,8 +48,9 @@ locals {
   }
 }
 
-# cs-uri-stem is what the adapter reports as `path`, and cs-headers is the
-# whole point of the pipeline. Fail early rather than ship empty events.
+# cs-uri-stem is what the adapter reports as `path`, cs-headers is the whole
+# point of the pipeline, and c-ip is the client IP. Fail early rather than ship
+# empty events.
 resource "terraform_data" "validate_config" {
   lifecycle {
     precondition {
@@ -67,6 +68,16 @@ resource "terraform_data" "validate_config" {
     precondition {
       condition     = !local.standard || (contains(var.standard_log_fields, "cs-uri-stem") && contains(var.standard_log_fields, "cs-method") && contains(var.standard_log_fields, "sc-status") && contains(var.standard_log_fields, "cs(User-Agent)"))
       error_message = "standard_log_fields must include cs-uri-stem, cs-method, sc-status and cs(User-Agent)."
+    }
+    # c-ip is the only source of x-forwarded-for: without it events carry no
+    # client IP, and Obsero cannot verify who sent them.
+    precondition {
+      condition     = !local.realtime || contains(var.log_fields, "c-ip")
+      error_message = "log_fields must include c-ip. The adapter sends it as x-forwarded-for; without it events carry no client IP."
+    }
+    precondition {
+      condition     = !local.standard || contains(var.standard_log_fields, "c-ip")
+      error_message = "standard_log_fields must include c-ip. The adapter sends it as x-forwarded-for; without it events carry no client IP."
     }
   }
 }

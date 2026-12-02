@@ -412,6 +412,7 @@ POST https://analytics-staging.obsero.ai/v1/events
 content-type:     application/json
 x-obsero-domain:  acme.com          # which site this event belongs to
 x-obsero-key:     <tracking ID>     # proves you own it
+x-obsero-source:  gcp               # which adapter produced it (optional)
 
 {
   "path": "/pricing",
@@ -434,6 +435,18 @@ x-obsero-key:     <tracking ID>     # proves you own it
 | `method` | Uppercase. `"GET"`. |
 | `statusCode` | A number, not a string. `200`. |
 | `headers` | Lowercase names → verbatim values. This is what classification runs on, so send as many as you can get. |
+
+### The source header and the client IP
+
+`x-obsero-source` says which reference adapter produced the event. The AWS adapter sends `aws-standard` or `aws-realtime`, matching its log source; the GCP adapter sends `gcp`. It goes on the request beside `x-obsero-key`, never inside the payload.
+
+It tells Obsero that `headers["x-forwarded-for"]` is the **connection IP** the adapter saw — CloudFront's `c-ip`, or the load balancer's `httpRequest.remoteIp` — and not a value the visitor sent. Both adapters drop any `x-forwarded-for` the visitor sent and write the connection IP in its place; with no connection IP there is no `x-forwarded-for` at all. Obsero uses that IP to check that a request claiming to be, say, GPTBot really came from the vendor's published ranges.
+
+> **Note: Only send a source if you overwrite x-forwarded-for**
+>
+> If you call `sendEvent` with your own server's request headers, leave `source` unset: those headers carry whatever `x-forwarded-for` the visitor sent. Events without a source are still classified; they just cannot be IP-verified.
+
+If another proxy or CDN sits in front of CloudFront or the load balancer, the connection IP is that proxy's address, not the visitor's.
 
 ## Headers worth carrying
 
@@ -475,6 +488,7 @@ await sendEvent(
     headers: req.headers,
   }),
   { token: process.env.OBSERO_SITE_TOKEN, domain: "acme.com" },
+  // no source: req.headers is not an adapter-written x-forwarded-for
 );
 ```
 
@@ -647,13 +661,19 @@ CloudFront makes you choose.
 | Idle cost | **none** | ~$11/mo per Kinesis shard |
 | At 1M req/mo | ~$0.15 | ~$11 |
 | Latency | ~1–2 min | seconds |
-| Headers | User-Agent, Referer, Host, X-Forwarded-For | **full viewer header set** |
+| Headers | User-Agent, Referer, Host, plus the client IP | **full viewer header set**, plus the client IP |
 | Web Bot Auth signatures | no | **yes** |
 | Client hints (`sec-ch-ua`) | no | **yes** |
 
 Start on `standard`. Move to `realtime` when you want to *verify* an agent rather than take its User-Agent at face value: standard logging v2 has no `cs-headers` field, so `signature-agent` / `signature-input` / `signature` never arrive at all. That is not a tuning problem — it is a different log source.
 
 [GCP has no such trade](gcp.md#headers): it carries named headers on the cheap path.
+
+### The client IP
+
+In both modes the adapter sends CloudFront's `c-ip` — the address that connected to CloudFront — as `x-forwarded-for`, and declares itself with `x-obsero-source: aws-standard` or `aws-realtime`. It never forwards the `x-forwarded-for` the visitor sent, whether that arrives in the `x-forwarded-for` log field or in `cs-headers`. See [the contract](contract.md#source) for why.
+
+`c-ip` is in both default field lists, and the module refuses to plan without it. If another proxy or CDN sits in front of CloudFront, `c-ip` is that proxy's address.
 
 ## Before you trust the numbers
 
@@ -828,6 +848,12 @@ The allow-list lands under `jsonPayload.loggingHttpRequestHeaders`, as an **arra
 - **The base64 is a feature.** It is why Web Bot Auth signatures survive byte-for-byte — quotes, commas and embedded colons included. CloudFront's percent-encoded `cs-headers` needed careful splitting on `%0A` *before* decoding, or a header value could forge an extra header. Nothing here can.
 - **An absent header is simply missing from the array.** There is no empty-string placeholder, so “not sent” and “sent empty” are indistinguishable.
 - **`httpRequest.userAgent` and `httpRequest.remoteIp` are populated regardless**, confirming those slots are free.
+
+### The client IP
+
+The adapter sends `httpRequest.remoteIp` — the address that connected to the load balancer — as `x-forwarded-for`, and declares itself with `x-obsero-source: gcp`. It is written last, so nothing in the allow-list can replace it, and an allow-listed `x-forwarded-for` from the visitor is dropped. The module refuses to plan with `x-forwarded-for` in `logged_headers`: it would only waste a slot. See [the contract](contract.md#source) for why.
+
+If another proxy or CDN sits in front of the load balancer, `remoteIp` is that proxy's address.
 
 ## Permissions — roles/editor is not enough
 

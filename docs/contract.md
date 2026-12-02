@@ -16,6 +16,7 @@ POST https://analytics-staging.obsero.ai/v1/events
 content-type:     application/json
 x-obsero-domain:  acme.com          # which site this event belongs to
 x-obsero-key:     <tracking ID>     # proves you own it
+x-obsero-source:  gcp               # which adapter produced it (optional)
 
 {
   "path": "/pricing",
@@ -38,6 +39,18 @@ x-obsero-key:     <tracking ID>     # proves you own it
 | `method` | Uppercase. `"GET"`. |
 | `statusCode` | A number, not a string. `200`. |
 | `headers` | Lowercase names → verbatim values. This is what classification runs on, so send as many as you can get. |
+
+### The source header and the client IP
+
+`x-obsero-source` says which reference adapter produced the event. The AWS adapter sends `aws-standard` or `aws-realtime`, matching its log source; the GCP adapter sends `gcp`. It goes on the request beside `x-obsero-key`, never inside the payload.
+
+It tells Obsero that `headers["x-forwarded-for"]` is the **connection IP** the adapter saw — CloudFront's `c-ip`, or the load balancer's `httpRequest.remoteIp` — and not a value the visitor sent. Both adapters drop any `x-forwarded-for` the visitor sent and write the connection IP in its place; with no connection IP there is no `x-forwarded-for` at all. Obsero uses that IP to check that a request claiming to be, say, GPTBot really came from the vendor's published ranges.
+
+> **Note: Only send a source if you overwrite x-forwarded-for**
+>
+> If you call `sendEvent` with your own server's request headers, leave `source` unset: those headers carry whatever `x-forwarded-for` the visitor sent. Events without a source are still classified; they just cannot be IP-verified.
+
+If another proxy or CDN sits in front of CloudFront or the load balancer, the connection IP is that proxy's address, not the visitor's.
 
 ## Headers worth carrying
 
@@ -79,6 +92,7 @@ await sendEvent(
     headers: req.headers,
   }),
   { token: process.env.OBSERO_SITE_TOKEN, domain: "acme.com" },
+  // no source: req.headers is not an adapter-written x-forwarded-for
 );
 ```
 

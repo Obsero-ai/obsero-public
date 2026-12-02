@@ -207,7 +207,7 @@ the log field lists and that every <code>existing_delivery_sources</code> key is
 <tr><td>Idle cost</td><td><strong>none</strong></td><td>~$11/mo per Kinesis shard</td></tr>
 <tr><td>At 1M req/mo</td><td>~$0.15</td><td>~$11</td></tr>
 <tr><td>Latency</td><td>~1&ndash;2 min</td><td>seconds</td></tr>
-<tr><td>Headers</td><td>User-Agent, Referer, Host, X-Forwarded-For</td><td><strong>full viewer header set</strong></td></tr>
+<tr><td>Headers</td><td>User-Agent, Referer, Host, plus the client IP</td><td><strong>full viewer header set</strong>, plus the client IP</td></tr>
 <tr><td>Web Bot Auth signatures</td><td>no</td><td><strong>yes</strong></td></tr>
 <tr><td>Client hints (<code>sec-ch-ua</code>)</td><td>no</td><td><strong>yes</strong></td></tr>
 </tbody>
@@ -222,6 +222,18 @@ log source.</p>
 
 <p><a href="gcp.html#headers">GCP has no such trade</a>: it carries named headers on the cheap
 path.</p>
+
+<h3 id="client-ip"><a class="anchor" href="#client-ip" aria-label="Link to this section">#</a>The client IP</h3>
+
+<p>In both modes the adapter sends CloudFront's <code>c-ip</code> &mdash; the address that connected
+to CloudFront &mdash; as <code>x-forwarded-for</code>, and declares itself with
+<code>x-obsero-source: aws-standard</code> or <code>aws-realtime</code>. It never forwards the
+<code>x-forwarded-for</code> the visitor sent, whether that arrives in the
+<code>x-forwarded-for</code> log field or in <code>cs-headers</code>. See
+<a href="contract.html#source">the contract</a> for why.</p>
+
+<p><code>c-ip</code> is in both default field lists, and the module refuses to plan without it. If
+another proxy or CDN sits in front of CloudFront, <code>c-ip</code> is that proxy's address.</p>
 
 <h2 id="gotchas"><a class="anchor" href="#gotchas" aria-label="Link to this section">#</a>Before you trust the numbers</h2>
 
@@ -370,6 +382,7 @@ those.</p>
           <li><a href="#connect">Connecting distributions you already run</a></li>
           <li><a href="#what-it-creates">What the module creates</a></li>
           <li><a href="#log-source">Which log source? The one real decision</a></li>
+          <li class="sub"><a href="#client-ip">The client IP</a></li>
           <li><a href="#gotchas">Before you trust the numbers</a></li>
           <li class="sub"><a href="#parsing">Two CloudFront parsing behaviours (realtime only)</a></li>
           <li><a href="#why-lambda">Why the adapter Lambda exists at all</a></li>

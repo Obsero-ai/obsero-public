@@ -118,13 +118,19 @@ CloudFront makes you choose.
 | Idle cost | **none** | ~$11/mo per Kinesis shard |
 | At 1M req/mo | ~$0.15 | ~$11 |
 | Latency | ~1–2 min | seconds |
-| Headers | User-Agent, Referer, Host, X-Forwarded-For | **full viewer header set** |
+| Headers | User-Agent, Referer, Host, plus the client IP | **full viewer header set**, plus the client IP |
 | Web Bot Auth signatures | no | **yes** |
 | Client hints (`sec-ch-ua`) | no | **yes** |
 
 Start on `standard`. Move to `realtime` when you want to *verify* an agent rather than take its User-Agent at face value: standard logging v2 has no `cs-headers` field, so `signature-agent` / `signature-input` / `signature` never arrive at all. That is not a tuning problem — it is a different log source.
 
 [GCP has no such trade](gcp.md#headers): it carries named headers on the cheap path.
+
+### The client IP
+
+In both modes the adapter sends CloudFront's `c-ip` — the address that connected to CloudFront — as `x-forwarded-for`, and declares itself with `x-obsero-source: aws-standard` or `aws-realtime`. It never forwards the `x-forwarded-for` the visitor sent, whether that arrives in the `x-forwarded-for` log field or in `cs-headers`. See [the contract](contract.md#source) for why.
+
+`c-ip` is in both default field lists, and the module refuses to plan without it. If another proxy or CDN sits in front of CloudFront, `c-ip` is that proxy's address.
 
 ## Before you trust the numbers
 
