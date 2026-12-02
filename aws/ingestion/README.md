@@ -34,7 +34,9 @@ distribution either way.
 
 ## What Obsero receives
 
-One JSON POST per request, with `x-obsero-domain` and `x-obsero-key` headers:
+One JSON POST per request, with `x-obsero-domain`, `x-obsero-key` and
+`x-obsero-source` (`aws-standard` or `aws-realtime`) headers. `headers["x-forwarded-for"]`
+is always CloudFront's `c-ip`, never the visitor's own `x-forwarded-for`:
 
 ```json
 {

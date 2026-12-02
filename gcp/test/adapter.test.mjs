@@ -14,7 +14,7 @@ import { validateEvent } from "../../obsero.mjs";
 // Keeps the adapter from binding a port on import.
 process.env.NODE_ENV = "test";
 
-const { toObseroEvent, toPayload, decodeEntries, splitUrl, decodeHeaderValue } =
+const { toObseroEvent, toPayload, decodeEntries, splitUrl, decodeHeaderValue, beaconHeaders } =
   await import("../ingestion/adapter/index.mjs");
 
 /** base64, the way the load balancer logs every allow-listed header value. */
@@ -99,4 +99,42 @@ test("a push envelope unwraps to its log entry", async () => {
   const body = { message: { data: Buffer.from(JSON.stringify(entry)).toString("base64") } };
 
   assert.deepEqual(decodeEntries(body), [entry]);
+});
+
+test("x-forwarded-for is the load balancer's remoteIp", async () => {
+  const { headers } = toObseroEvent(entry);
+
+  assert.equal(headers["x-forwarded-for"], "203.0.113.7");
+});
+
+test("an allow-listed x-forwarded-for from the visitor never replaces remoteIp", async () => {
+  const forged = {
+    ...entry,
+    jsonPayload: {
+      loggingHttpRequestHeaders: [
+        ...entry.jsonPayload.loggingHttpRequestHeaders,
+        { headerKey: "X-Forwarded-For", headerValue: b64("6.6.6.6") },
+      ],
+    },
+  };
+
+  assert.equal(toObseroEvent(forged).headers["x-forwarded-for"], "203.0.113.7");
+});
+
+test("no remoteIp means no x-forwarded-for, even if the visitor sent one", async () => {
+  const noIp = {
+    httpRequest: { ...entry.httpRequest, remoteIp: undefined },
+    jsonPayload: {
+      loggingHttpRequestHeaders: [{ headerKey: "x-forwarded-for", headerValue: b64("6.6.6.6") }],
+    },
+  };
+
+  assert.equal(toObseroEvent(noIp).headers["x-forwarded-for"], undefined);
+});
+
+test("the beacon declares its source as gcp", async () => {
+  const headers = beaconHeaders(toObseroEvent(entry));
+
+  assert.equal(headers["x-obsero-source"], "gcp");
+  assert.equal(headers["x-obsero-domain"], "acme.com");
 });

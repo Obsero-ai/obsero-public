@@ -92,7 +92,7 @@ exotic, but a scoped-down CI role usually lacks `iam:CreateRole` and
 |---|---|---|
 | idle cost | **none** | ~$11/mo per Kinesis shard |
 | latency | ~1–2 min | seconds |
-| headers | User-Agent, Referer, Host, X-Forwarded-For | **full viewer header set** |
+| headers | User-Agent, Referer, Host, plus the client IP (`c-ip`) | **full viewer header set**, plus the client IP |
 | Web Bot Auth signatures | **no** | yes |
 | client hints (`sec-ch-ua`) | **no** | yes |
 

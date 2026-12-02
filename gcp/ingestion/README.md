@@ -33,6 +33,11 @@ module "obsero_ingestion" {
 }
 ```
 
+Each event is POSTed with `x-obsero-domain`, `x-obsero-key` and
+`x-obsero-source: gcp`. `headers["x-forwarded-for"]` is always
+`httpRequest.remoteIp`, written after the allow-listed headers so a visitor's own
+`x-forwarded-for` can never replace it.
+
 There is no ARN to attach to a cache behaviour the way the AWS module works.
 The module configures logging on the named backend service directly. Better
 DX, at the cost of mutating a resource you own — see *Operating notes*.
@@ -47,7 +52,7 @@ DX, at the cost of mutating a resource you own — see *Operating notes*.
 | `site_token` | — | required, sent as `x-obsero-key` |
 | `region` | `us-central1` | Cloud Run adapter and its image repository |
 | `ingest_url` | staging endpoint | must be https |
-| `logged_headers` | 10 classification headers | the allow-list, capped at 10 |
+| `logged_headers` | 10 classification headers | the allow-list, capped at 10; `x-forwarded-for` is rejected (see below) |
 | `sample_rate` | `1.0` | fraction of requests logged |
 | `excluded_headers` | `authorization, cookie, set-cookie` | stripped before anything leaves |
 | `skipped_paths` | `/health, /favicon.ico` | never forwarded |

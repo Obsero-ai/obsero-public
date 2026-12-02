@@ -86,7 +86,8 @@ if (missing.length) {
 }
 
 const EXPECTED_DROPS = new Set(["authorization", "cookie", "set-cookie"]);
-// The load balancer reports these three whether or not they are asked for.
+// The load balancer reports these whether or not they are asked for. x-forwarded-for
+// is the adapter writing httpRequest.remoteIp, not a header passed through.
 const ALWAYS_AVAILABLE = new Set(["host", "user-agent", "referer", "x-forwarded-for"]);
 const lost = new Map();
 const notRequested = new Set();

@@ -90,7 +90,7 @@ CloudFront makes you choose. This is the one real decision on AWS.
 | Idle cost | **none** | ~$11/mo per Kinesis shard |
 | At 1M req/mo | ~$0.15 | ~$11 |
 | Latency | ~1-2 min | seconds |
-| Headers | User-Agent, Referer, Host, X-Forwarded-For | **full viewer header set** |
+| Headers | User-Agent, Referer, Host, plus the client IP (`c-ip`) | **full viewer header set**, plus the client IP |
 | Web Bot Auth signatures | no | **yes** |
 | Client hints (`sec-ch-ua`) | no | **yes** |
 

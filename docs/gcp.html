@@ -187,6 +187,18 @@ placeholder, so &ldquo;not sent&rdquo; and &ldquo;sent empty&rdquo; are indistin
 regardless</strong>, confirming those slots are free.</li>
 </ul>
 
+<h3 id="client-ip"><a class="anchor" href="#client-ip" aria-label="Link to this section">#</a>The client IP</h3>
+
+<p>The adapter sends <code>httpRequest.remoteIp</code> &mdash; the address that connected to the load
+balancer &mdash; as <code>x-forwarded-for</code>, and declares itself with
+<code>x-obsero-source: gcp</code>. It is written last, so nothing in the allow-list can replace it,
+and an allow-listed <code>x-forwarded-for</code> from the visitor is dropped. The module refuses to
+plan with <code>x-forwarded-for</code> in <code>logged_headers</code>: it would only waste a slot.
+See <a href="contract.html#source">the contract</a> for why.</p>
+
+<p>If another proxy or CDN sits in front of the load balancer, <code>remoteIp</code> is that proxy's
+address.</p>
+
 <h2 id="permissions"><a class="anchor" href="#permissions" aria-label="Link to this section">#</a>Permissions &mdash; roles/editor is not enough</h2>
 
 <p><code>roles/editor</code> deliberately excludes log-routing configuration and resource-level
@@ -386,6 +398,7 @@ no evidence of loss, far too small a sample to call it exact</li>
           <li><a href="#wiring-it-in">Wiring it into your own load balancer</a></li>
           <li><a href="#headers">The headline win: named request headers on the cheap path</a></li>
           <li class="sub"><a href="#what-they-look-like">What the logged headers actually look like</a></li>
+          <li class="sub"><a href="#client-ip">The client IP</a></li>
           <li><a href="#permissions">Permissions — roles/editor is not enough</a></li>
           <li class="sub"><a href="#apis">APIs</a></li>
           <li><a href="#terraform-trap">The Terraform trap that fails silently</a></li>

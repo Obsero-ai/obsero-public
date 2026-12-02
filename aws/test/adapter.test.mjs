@@ -115,3 +115,69 @@ test("realtime: a header value that decodes to a newline cannot forge a header",
 
   assert.equal(headers["x-forged"], undefined);
 });
+
+// --- client IP and source: x-forwarded-for is CloudFront's c-ip, never the visitor's
+
+test("standard: x-forwarded-for is c-ip, not the visitor's x-forwarded-for", async () => {
+  const { toObseroEvent } = await loadAdapter(STANDARD_FIELDS);
+  const line = JSON.stringify({
+    ...JSON.parse(standardLine),
+    "c-ip": "203.0.113.7",
+    "x-forwarded-for": "6.6.6.6",
+  });
+
+  assert.equal(toObseroEvent(line).headers["x-forwarded-for"], "203.0.113.7");
+});
+
+test("standard: no c-ip means no x-forwarded-for", async () => {
+  const { toObseroEvent } = await loadAdapter(STANDARD_FIELDS);
+  const line = JSON.stringify({ ...JSON.parse(standardLine), "x-forwarded-for": "6.6.6.6" });
+
+  assert.equal(toObseroEvent(line).headers["x-forwarded-for"], undefined);
+});
+
+const REALTIME_IP_ENV = {
+  LOG_FORMAT: "realtime-tsv",
+  CLOUDFRONT_LOG_FIELDS: ["timestamp", "c-ip", ...REALTIME_FIELDS.slice(1)].join(","),
+};
+
+test("realtime: an x-forwarded-for in cs-headers is dropped for c-ip", async () => {
+  const { toObseroEvent } = await loadAdapter(REALTIME_IP_ENV);
+  const [ts, ...rest] = realtimeLine.split("\t");
+  const headers = rest.pop() + "%0Ax-forwarded-for:6.6.6.6";
+  const line = [ts, "203.0.113.7", ...rest, headers].join("\t");
+
+  const event = toObseroEvent(line);
+  assert.equal(event.headers["x-forwarded-for"], "203.0.113.7");
+  assert.equal(event.headers["signature-agent"], '"https://chatgpt.com"');
+});
+
+test("realtime: the fallback headers use c-ip too", async () => {
+  const { parseHeaders } = await loadAdapter(REALTIME_IP_ENV);
+  const headers = parseHeaders({
+    "cs-user-agent": "curl/8.5",
+    "x-forwarded-for": "6.6.6.6",
+    "c-ip": "203.0.113.7",
+  });
+
+  assert.equal(headers["user-agent"], "curl/8.5");
+  assert.equal(headers["x-forwarded-for"], "203.0.113.7");
+});
+
+test("realtime: no c-ip means no x-forwarded-for", async () => {
+  const { parseHeaders } = await loadAdapter(REALTIME_IP_ENV);
+  const headers = parseHeaders({
+    "cs-headers": "user-agent:curl/8.5%0Ax-forwarded-for:6.6.6.6",
+    "c-ip": "",
+  });
+
+  assert.equal(headers["x-forwarded-for"], undefined);
+});
+
+test("the beacon declares its source by log format", async () => {
+  const standard = await loadAdapter(STANDARD_FIELDS);
+  assert.equal(standard.beaconHeaders({ domain: "acme.com" })["x-obsero-source"], "aws-standard");
+
+  const realtime = await loadAdapter(REALTIME_ENV);
+  assert.equal(realtime.beaconHeaders({ domain: "acme.com" })["x-obsero-source"], "aws-realtime");
+});

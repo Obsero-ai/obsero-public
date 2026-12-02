@@ -94,6 +94,12 @@ The allow-list lands under `jsonPayload.loggingHttpRequestHeaders`, as an **arra
 - **An absent header is simply missing from the array.** There is no empty-string placeholder, so “not sent” and “sent empty” are indistinguishable.
 - **`httpRequest.userAgent` and `httpRequest.remoteIp` are populated regardless**, confirming those slots are free.
 
+### The client IP
+
+The adapter sends `httpRequest.remoteIp` — the address that connected to the load balancer — as `x-forwarded-for`, and declares itself with `x-obsero-source: gcp`. It is written last, so nothing in the allow-list can replace it, and an allow-listed `x-forwarded-for` from the visitor is dropped. The module refuses to plan with `x-forwarded-for` in `logged_headers`: it would only waste a slot. See [the contract](contract.md#source) for why.
+
+If another proxy or CDN sits in front of the load balancer, `remoteIp` is that proxy's address.
+
 ## Permissions — roles/editor is not enough
 
 `roles/editor` deliberately excludes log-routing configuration and resource-level `setIamPolicy`, which are the core of this pipeline. Check these before anyone runs apply.

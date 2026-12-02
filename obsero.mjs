@@ -5,7 +5,7 @@
  * Obsero cares about exactly two things:
  *
  *   1. the URL you POST to
- *   2. the JSON body and the two headers that go with it
+ *   2. the JSON body and the headers that go with it
  *
  * Everything else -- which cloud, which log source, which language, whether
  * you buffer or send per request -- is yours to decide. This file is the
@@ -23,6 +23,18 @@ export const INGEST_URL = "https://analytics-staging.obsero.ai/v1/events";
 
 /** Never forward these, whatever your log source hands you. */
 export const EXCLUDED_HEADERS = ["authorization", "cookie", "set-cookie"];
+
+/**
+ * Values for the optional `x-obsero-source` header: which reference adapter
+ * produced the event. Obsero uses it to know how much the event's headers can
+ * be trusted -- in particular that `x-forwarded-for` holds the connection IP
+ * the adapter saw, not a value the visitor sent.
+ *
+ * Only send one of these from an adapter that really does overwrite
+ * `x-forwarded-for` that way. If you call sendEvent with your own server's
+ * request headers, leave `source` unset.
+ */
+export const SOURCES = ["aws-standard", "aws-realtime", "gcp"];
 
 /**
  * Build one Obsero event from whatever your log source gives you.
@@ -61,12 +73,22 @@ export function buildEvent({ path, method, statusCode, headers = {} }, options =
   };
 }
 
-/** POST one event. Resolves true on success, false on anything else. */
-export async function sendEvent(event, { url = INGEST_URL, token, domain } = {}) {
+/**
+ * The request headers that go beside the payload. Not part of the payload.
+ */
+export function beaconHeaders({ token, domain, source } = {}) {
   const headers = { "content-type": "application/json" };
   // Which site the event belongs to, and the key that proves you own it.
   if (domain) headers["x-obsero-domain"] = domain;
   if (token) headers["x-obsero-key"] = token;
+  // Which adapter produced it. Unknown values are not sent.
+  if (source && SOURCES.includes(source)) headers["x-obsero-source"] = source;
+  return headers;
+}
+
+/** POST one event. Resolves true on success, false on anything else. */
+export async function sendEvent(event, { url = INGEST_URL, token, domain, source } = {}) {
+  const headers = beaconHeaders({ token, domain, source });
 
   try {
     const res = await fetch(url, {

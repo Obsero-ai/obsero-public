@@ -30,6 +30,12 @@ const INGEST_URL = process.env.OBSERO_INGEST_URL;
 const SITE_TOKEN = process.env.OBSERO_SITE_TOKEN;
 
 /**
+ * Sent as x-obsero-source. Tells Obsero this event came from this adapter, so
+ * its x-forwarded-for is the load balancer's remoteIp -- see collectHeaders.
+ */
+export const SOURCE = "gcp";
+
+/**
  * One JSON POST per HTTP request:
  *
  *   { path, method, statusCode, headers }
@@ -41,17 +47,22 @@ export function toPayload({ domain: _domain, query: _query, ...payload }) {
   return payload;
 }
 
-async function forward(event) {
+/** The request headers that go beside the payload. */
+export function beaconHeaders(event) {
   const headers = {
     "content-type": "application/json",
     "x-obsero-domain": event.domain,
+    "x-obsero-source": SOURCE,
   };
   if (SITE_TOKEN) headers["x-obsero-key"] = SITE_TOKEN;
+  return headers;
+}
 
+async function forward(event) {
   try {
     const res = await fetch(INGEST_URL, {
       method: "POST",
-      headers,
+      headers: beaconHeaders(event),
       body: JSON.stringify(toPayload(event)),
       signal: AbortSignal.timeout(10_000),
     });
@@ -107,6 +118,9 @@ const DEBUG_EVENTS = process.env.DEBUG_LOG_EVENTS === "true";
  */
 const HEADER_FIELD = "loggingHttpRequestHeaders";
 
+/** Carries the connection IP. Only ever set from httpRequest.remoteIp. */
+const CLIENT_IP_HEADER = "x-forwarded-for";
+
 /** Turn one Cloud Logging entry into an Obsero event, or null to skip it. */
 export function toObseroEvent(entry) {
   const request = entry?.httpRequest ?? {};
@@ -130,9 +144,17 @@ export function toObseroEvent(entry) {
 
 /**
  * The allow-listed request headers, plus the three the load balancer reports
- * as first-class httpRequest fields whether or not they were asked for. The
- * allow-list wins on conflict: it is the verbatim header, where userAgent and
- * referer have been through Cloud Logging's own normalisation.
+ * as first-class httpRequest fields whether or not they were asked for.
+ *
+ * For user-agent and referer the allow-list wins on conflict: it is the
+ * verbatim header, where userAgent and referer have been through Cloud
+ * Logging's own normalisation.
+ *
+ * x-forwarded-for is the exception, and the order below matters. It is always
+ * httpRequest.remoteIp -- the address that connected to the load balancer --
+ * and never a value the visitor sent, so an allow-listed x-forwarded-for is
+ * dropped and remoteIp is written last. No remoteIp means no x-forwarded-for.
+ * Obsero relies on this when x-obsero-source says "gcp".
  */
 export function collectHeaders(entry) {
   const headers = {};
@@ -147,10 +169,14 @@ export function collectHeaders(entry) {
   const request = entry?.httpRequest ?? {};
   add("user-agent", request.userAgent);
   add("referer", request.referer);
-  add("x-forwarded-for", request.remoteIp);
 
   const logged = resolveHeaderMap(entry);
-  for (const [name, value] of Object.entries(logged)) add(name, value);
+  for (const [name, value] of Object.entries(logged)) {
+    if (String(name).trim().toLowerCase() === CLIENT_IP_HEADER) continue;
+    add(name, value);
+  }
+
+  add(CLIENT_IP_HEADER, request.remoteIp);
 
   return headers;
 }

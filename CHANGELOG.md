@@ -11,6 +11,30 @@ to re-apply, or that change the event payload, are called out as **Breaking**.
 
 ## [Unreleased]
 
+**Breaking:** re-run `terraform apply` to pick these up. Changes the event payload.
+
+### Added
+
+- `x-obsero-source` request header on every event: `aws-standard` or
+  `aws-realtime` from the AWS adapter (matching its log source), `gcp` from the
+  GCP adapter. `obsero.mjs` exports the allowed values as `SOURCES` and
+  `sendEvent` takes an optional `source`. Obsero uses it to know it can trust
+  the event's client IP.
+- Plan-time checks: the AWS module requires `c-ip` in `log_fields` /
+  `standard_log_fields`; the GCP module rejects `x-forwarded-for` in
+  `logged_headers`.
+
+### Changed
+
+- **Payload:** `headers["x-forwarded-for"]` is now always the connection IP the
+  adapter saw (CloudFront `c-ip`, or the load balancer's `httpRequest.remoteIp`),
+  never a value the visitor sent. The visitor's own `x-forwarded-for` is no
+  longer forwarded. No connection IP means no `x-forwarded-for`.
+  - AWS: previously the visitor's `x-forwarded-for` (standard logs, realtime
+    `cs-headers` and its fallback); `c-ip` was logged but not used.
+  - GCP: `remoteIp` was already sent, but an allow-listed `x-forwarded-for`
+    could replace it. It is now written last.
+
 ## [0.1.0] — 2026-09-11
 
 First public release.

@@ -30,6 +30,7 @@ POST https://analytics-staging.obsero.ai/v1/events
 content-type:     application/json
 x-obsero-domain:  acme.com          # which site this event belongs to
 x-obsero-key:     <your site token> # proves you own it
+x-obsero-source:  gcp               # which adapter produced it (optional)
 
 {
   "path": "/pricing",

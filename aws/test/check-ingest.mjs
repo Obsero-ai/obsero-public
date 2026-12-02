@@ -74,6 +74,7 @@ if (missing.length) {
 const EXPECTED_DROPS = new Set(["authorization", "cookie", "set-cookie"]);
 // CloudFront standard logging v2 has no cs-headers field, so only these can
 // ever reach the endpoint. Anything else missing is by design, not a defect.
+// x-forwarded-for is the adapter writing c-ip, not the viewer header passed through.
 const STANDARD_AVAILABLE = new Set(["host", "user-agent", "referer", "x-forwarded-for"]);
 const lost = new Map();
 const seenPersona = new Map();

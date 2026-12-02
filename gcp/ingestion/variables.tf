@@ -83,6 +83,11 @@ variable "logged_headers" {
     condition     = length(var.logged_headers) == length(distinct([for h in var.logged_headers : lower(h)]))
     error_message = "logged_headers contains duplicates, which waste slots against the limit of 10."
   }
+
+  validation {
+    condition     = !contains([for h in var.logged_headers : lower(trimspace(h))], "x-forwarded-for")
+    error_message = "logged_headers must not include x-forwarded-for. The adapter always sets it from httpRequest.remoteIp and ignores any value the visitor sent, so listing it only wastes a slot."
+  }
 }
 
 variable "sample_rate" {
