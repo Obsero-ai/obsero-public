@@ -34,7 +34,7 @@ variable "backend_service_name" {
 variable "ingest_url" {
   description = "Analytics ingest endpoint. Receives one JSON event per HTTP request."
   type        = string
-  default     = "https://analytics-staging.obsero.ai/v1/events"
+  default     = "https://analytics.obsero.ai/v1/events"
 
   validation {
     condition     = startswith(var.ingest_url, "https://")

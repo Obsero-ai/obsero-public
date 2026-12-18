@@ -26,7 +26,7 @@ adapter, and throw away `site/` and `test/`.
 Everything else in the repo is negotiable. This is not:
 
 ```
-POST https://analytics-staging.obsero.ai/v1/events
+POST https://analytics.obsero.ai/v1/events
 content-type:    application/json
 x-obsero-domain: acme.com           # which site the event belongs to
 x-obsero-key:    <site token>       # a.k.a. the tracking ID

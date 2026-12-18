@@ -74,7 +74,7 @@ X-Forwarded-For, because CloudFront exposes nothing else there.
 | `distribution_arns` | `[]` | Distributions to collect from in `standard` mode. Empty is valid: the pipeline exists, idle, until you connect one. Ignored for `realtime`. |
 | `existing_delivery_sources` | `{}` | Distribution ARN -> name of a standard logging v2 source it already has (e.g. one the CloudFront console made). Only one source is allowed per distribution, so the module adds a delivery from that one instead. |
 | `distribution_arn` | `null` | Deprecated single-ARN form, merged into `distribution_arns`. |
-| `ingest_url` | staging `/v1/events` | Must be https. |
+| `ingest_url` | production `/v1/events` | Must be https. |
 | `sampling_rate` | `100` | Percent of requests logged. |
 
 **Privacy**

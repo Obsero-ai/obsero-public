@@ -11,6 +11,15 @@ to re-apply, or that change the event payload, are called out as **Breaking**.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** the default ingest endpoint is now production,
+  `https://analytics.obsero.ai/v1/events`, in place of the staging endpoint.
+  Applies to `obsero.mjs`, `setup.sh`, both Makefiles and the `ingest_url`
+  default in both modules. Existing pipelines keep sending to staging until you
+  pull `main` and re-run `terraform apply`. To keep using staging, set
+  `ingest_url` explicitly.
+
 ## [0.1.0] — 2026-09-11
 
 First public release.

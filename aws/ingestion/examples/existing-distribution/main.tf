@@ -26,7 +26,7 @@ module "obsero_ingestion" {
   site_token  = var.obsero_site_token
 
   # Optional:
-  # ingest_url       = "https://analytics.obsero.ai/v1/events"
+  # ingest_url       = "https://analytics-staging.obsero.ai/v1/events"  # staging, for testing
   # sampling_rate    = 100
   # excluded_headers = ["authorization", "cookie", "set-cookie", "x-api-key"]
   # skipped_paths    = ["/health", "/favicon.ico", "/_next/static"]

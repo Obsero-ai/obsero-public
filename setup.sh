@@ -385,7 +385,7 @@ action_pipeline() {
 
   # --- optional: prove the token before building anything ---
   local ingest; ingest="$(tfvar_get "$file" obsero_ingest_url)"
-  ingest="${ingest:-https://analytics-staging.obsero.ai/v1/events}"
+  ingest="${ingest:-https://analytics.obsero.ai/v1/events}"
   if confirm "
    Send one test event first, to check the ID is accepted?"; then
     if node "$ROOT/obsero.mjs" --token "$TOKEN" --domain "$(site_host "$cloud")" --url "$ingest"; then

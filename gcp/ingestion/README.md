@@ -46,7 +46,7 @@ DX, at the cost of mutating a resource you own — see *Operating notes*.
 | `backend_service_name` | — | required, must be a backend **service** |
 | `site_token` | — | required, sent as `x-obsero-key` |
 | `region` | `us-central1` | Cloud Run adapter and its image repository |
-| `ingest_url` | staging endpoint | must be https |
+| `ingest_url` | production endpoint | must be https |
 | `logged_headers` | 10 classification headers | the allow-list, capped at 10 |
 | `sample_rate` | `1.0` | fraction of requests logged |
 | `excluded_headers` | `authorization, cookie, set-cookie` | stripped before anything leaves |

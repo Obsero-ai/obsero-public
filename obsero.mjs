@@ -15,11 +15,11 @@
  *
  *   node obsero.mjs --token <site-token> --domain acme.com
  *   node obsero.mjs --token <site-token> --domain acme.com --path /pricing
- *   node obsero.mjs --token <site-token> --domain acme.com --url https://analytics.obsero.ai/v1/events
+ *   node obsero.mjs --token <site-token> --domain acme.com --url https://analytics-staging.obsero.ai/v1/events
  */
 
 /** Default ingest endpoint. Override per environment. */
-export const INGEST_URL = "https://analytics-staging.obsero.ai/v1/events";
+export const INGEST_URL = "https://analytics.obsero.ai/v1/events";
 
 /** Never forward these, whatever your log source hands you. */
 export const EXCLUDED_HEADERS = ["authorization", "cookie", "set-cookie"];
