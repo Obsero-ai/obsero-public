@@ -11,7 +11,7 @@ Which cloud, which log source, which language, whether you buffer or send per re
 *one event per HTTP request*
 
 ```
-POST https://analytics-staging.obsero.ai/v1/events
+POST https://analytics.obsero.ai/v1/events
 
 content-type:     application/json
 x-obsero-domain:  acme.com          # which site this event belongs to

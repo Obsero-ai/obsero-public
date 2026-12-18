@@ -25,7 +25,7 @@ the contract. Everything else — cloud, log source, language, batching, whether
 you use Terraform at all — is your call.
 
 ```
-POST https://analytics-staging.obsero.ai/v1/events
+POST https://analytics.obsero.ai/v1/events
 
 content-type:     application/json
 x-obsero-domain:  acme.com          # which site this event belongs to

@@ -9,7 +9,7 @@ KIND    ?=
 ONLY    ?=
 TOKEN   ?=
 DOMAIN  ?= example.com
-INGEST_URL ?= https://analytics-staging.obsero.ai/v1/events
+INGEST_URL ?= https://analytics.obsero.ai/v1/events
 
 # Terraform's google provider wants Application Default Credentials. Handing it
 # a token from the active gcloud login avoids a second, separate browser login

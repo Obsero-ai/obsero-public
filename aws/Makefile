@@ -6,7 +6,7 @@ KIND    ?=
 ONLY    ?=
 TOKEN   ?=
 DOMAIN  ?= example.com
-INGEST_URL ?= https://analytics-staging.obsero.ai/v1/events
+INGEST_URL ?= https://analytics.obsero.ai/v1/events
 
 .DEFAULT_GOAL := help
 

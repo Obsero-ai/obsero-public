@@ -31,7 +31,7 @@ Obsero cares about exactly two things: the URL you POST to, and the payload. Eve
 *one event per HTTP request*
 
 ```
-POST https://analytics-staging.obsero.ai/v1/events
+POST https://analytics.obsero.ai/v1/events
 
 content-type:     application/json
 x-obsero-domain:  acme.com          # which site this event belongs to
